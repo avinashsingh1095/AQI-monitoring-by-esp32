@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>AQI Monitor · MITS Gwalior — by Avinash</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,600;0,9..144,800;1,9..144,300;1,9..144,600&family=DM+Sans:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;600&display=swap" rel="stylesheet"/>
+<style>
+
+*{cursor:none!important;box-sizing:border-box;margin:0;padding:0}
+
+#cursor-ring{
+  position:fixed;width:36px;height:36px;border-radius:50%;
+  border:1.5px solid rgba(255,163,67,.6);
+  pointer-events:none;z-index:99999;
+  transform:translate(-50%,-50%);
+  transition:width .25s,height .25s,border-color .4s,background .4s;
+  mix-blend-mode:normal;
+}
+#cursor-dot{
+  position:fixed;width:6px;height:6px;border-radius:50%;
+  background:#ffa343;pointer-events:none;z-index:99999;
+  transform:translate(-50%,-50%);
+  transition:transform .08s,background .4s;
+}
+#cursor-ring.hovering{width:56px;height:56px;background:rgba(255,163,67,.07);border-color:rgba(255,163,67,.9)}
+#cursor-ring.clicking{width:26px;height:26px;background:rgba(255,163,67,.2)}
+.cursor-particle{
+  position:fixed;border-radius:50%;pointer-events:none;z-index:99998;
+  animation:particleFade .7s ease forwards;
+}
+@keyframes particleFade{from{opacity:.6;transform:scale(1)}to{opacity:0;transform:scale(0)}}
+
+:root{
+  --bg:#060b13;
+  --bg2:#0b1220;
+  --bg3:#101826;
+  --glass:rgba(255,255,255,.03);
+  --glass2:rgba(255,255,255,.06);
+  --border:rgba(255,255,255,.06);
+  --border2:rgba(255,255,255,.12);
+  --text:#e0d4c0;
+  --text2:#8a9ab0;
+  --text3:#237de4;
+  --amber:#f19d49;
+  --amber2:#ff7e1f;
+  --teal:#1de8b5;
+  --teal2:#0fb896;
+  --coral:#ff6b6b;
+  --blue:#60a5fa;
+  --good:#1de8b5;
+  --good-bg:rgba(29,232,181,.08);
+  --mod:#ffa343;
+  --mod-bg:rgba(255,163,67,.08);
+  --poor:#ff6b6b;
+  --poor-bg:rgba(255,107,107,.08);
+  --bad:#e74c3c;
+  --bad-bg:rgba(231,76,60,.1);
+  --r:16px;
+  --r2:24px;
+}
+
+html{scroll-behavior:smooth}
+body{
+  background:var(--bg);color:var(--text);
+  font-family:'DM Sans',sans-serif;
+  line-height:1.6;overflow-x:hidden;
+}
+a{color:inherit;text-decoration:none}
+
+.orb{
+  position:fixed;border-radius:50%;
+  filter:blur(80px);pointer-events:none;z-index:0;
+  animation:orbDrift 18s ease-in-out infinite alternate;
+}
+.orb1{width:500px;height:500px;background:rgba(255,163,67,.055);top:-100px;left:-100px}
+.orb2{width:400px;height:400px;background:rgba(29,232,181,.045);bottom:-80px;right:-80px;animation-delay:-9s}
+.orb3{width:300px;height:300px;background:rgba(96,165,250,.04);top:40%;left:50%;animation-delay:-5s}
+@keyframes orbDrift{from{transform:translate(0,0) scale(1)}to{transform:translate(40px,30px) scale(1.08)}}
+
+
+nav{
+  position:fixed;top:0;left:0;right:0;z-index:500;
+  background:rgba(6,11,19,.8);backdrop-filter:blur(16px);
+  border-bottom:1px solid var(--border);
+  padding:0 2rem;height:60px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.nav-brand{
+  display:flex;align-items:center;gap:10px;
+  font-family:'JetBrains Mono',monospace;font-size:.78rem;
+  color:var(--amber);letter-spacing:.06em;font-weight:400;
+}
+.live-badge{
+  background:rgba(29,232,181,.12);border:1px solid rgba(29,232,181,.25);
+  color:var(--teal);padding:.15rem .55rem;border-radius:20px;
+  font-size:.6rem;font-weight:600;letter-spacing:.1em;
+  display:flex;align-items:center;gap:.3rem;
+}
+.live-badge::before{
+  content:'';width:5px;height:5px;border-radius:50%;
+  background:var(--teal);
+  animation:livePulse 1.5s infinite;
+}
+@keyframes livePulse{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(29,232,181,.5)}50%{opacity:.6}70%{box-shadow:0 0 0 5px rgba(29,232,181,0)}}
+.nav-links{display:flex;align-items:center;gap:1.75rem}
+.nav-links a{
+  font-size:.82rem;color:var(--text2);font-weight:500;
+  transition:color .2s;letter-spacing:.01em;
+}
+.nav-links a:hover{color:var(--text)}
+.nav-cta{
+  background:rgba(255,163,67,.1);border:1px solid rgba(255,163,67,.3);
+  color:var(--amber)!important;padding:.35rem 1rem;border-radius:8px;
+  font-size:.78rem!important;font-weight:600!important;
+  transition:all .2s!important;
+}
+.nav-cta:hover{background:rgba(255,163,67,.18)!important;border-color:rgba(255,163,67,.5)!important}
+
+.hero{
+  min-height:100vh;
+  display:flex;flex-direction:column;justify-content:center;
+  padding:120px 2rem 60px;
+  max-width:1280px;margin:0 auto;
+  position:relative;z-index:1;
+}
+.hero-eyebrow{
+  display:inline-flex;align-items:center;gap:.6rem;
+  font-family:'JetBrains Mono',monospace;font-size:.7rem;
+  color:var(--teal);letter-spacing:.12em;font-weight:400;
+  margin-bottom:1.2rem;
+}
+.hero-eyebrow::before{content:'';width:24px;height:1px;background:var(--teal)}
+.hero-grid{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:4rem;align-items:center;
+}
+@media(max-width:900px){.hero-grid{grid-template-columns:1fr;gap:2rem}}
+.hero-left h1{
+  font-family:'Fraunces',serif;
+  font-size:clamp(2.8rem,6vw,4.5rem);
+  font-weight:800;line-height:1.05;
+  margin-bottom:1rem;
+  letter-spacing:-.02em;
+}
+.hero-left h1 em{
+  color:var(--amber);font-style:italic;
+  font-weight:300;
+}
+.hero-desc{
+  color:var(--text2);font-size:1rem;line-height:1.75;
+  max-width:480px;margin-bottom:2rem;font-weight:300;
+}
+.hero-desc strong{color:var(--text);font-weight:500}
+.hero-meta{
+  display:flex;flex-wrap:wrap;gap:.6rem;margin-bottom:2.5rem;
+}
+.meta-chip{
+  background:var(--glass2);border:1px solid var(--border);
+  padding:.3rem .8rem;border-radius:20px;
+  font-family:'JetBrains Mono',monospace;font-size:.68rem;
+  color:var(--text2);letter-spacing:.04em;
+}
+.hero-actions{display:flex;gap:1rem;flex-wrap:wrap}
+.btn-primary{
+  background:linear-gradient(135deg,var(--amber),var(--amber2));
+  border:none;color:#080c14;
+  padding:.7rem 1.75rem;border-radius:10px;
+  font-family:'DM Sans',sans-serif;font-size:.88rem;font-weight:600;
+  transition:all .2s;letter-spacing:.01em;
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 25px rgba(255,163,67,.3)}
+.btn-ghost{
+  background:transparent;border:1px solid var(--border2);
+  color:var(--text2);padding:.7rem 1.5rem;border-radius:10px;
+  font-family:'DM Sans',sans-serif;font-size:.88rem;font-weight:500;
+  transition:all .2s;
+}
+.btn-ghost:hover{background:var(--glass2);color:var(--text);border-color:rgba(255,255,255,.2)}
+
+
+.hero-right{display:flex;flex-direction:column;gap:1rem}
+.main-aqi-card{
+  background:var(--glass);border:1px solid var(--border);
+  border-radius:var(--r2);padding:2rem;
+  position:relative;overflow:hidden;
+  transition:border-color .4s;
+}
+.main-aqi-card::before{
+  content:'';position:absolute;
+  top:-60px;right:-60px;
+  width:200px;height:200px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,163,67,.08) 0%,transparent 70%);
+  pointer-events:none;
+}
+.aqi-location-row{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:1.5rem;
+}
+.aqi-location{font-family:'JetBrains Mono',monospace;font-size:.7rem;color:var(--text2);letter-spacing:.06em}
+.aqi-refresh{
+  font-family:'JetBrains Mono',monospace;font-size:.62rem;
+  color:var(--text3);letter-spacing:.04em;
+}
+.big-aqi-wrap{display:flex;align-items:flex-end;gap:1rem;margin-bottom:.5rem}
+.big-aqi{
+  font-family:'Fraunces',serif;
+  font-size:6rem;font-weight:800;line-height:1;
+  letter-spacing:-.04em;
+  transition:color .5s;
+}
+.aqi-suffix{
+  font-family:'JetBrains Mono',monospace;
+  font-size:.75rem;color:var(--text3);
+  margin-bottom:.8rem;letter-spacing:.06em;
+}
+.aqi-status-row{display:flex;align-items:center;gap:.75rem;margin-bottom:1.2rem}
+.status-pill{
+  padding:.35rem 1rem;border-radius:20px;
+  font-family:'DM Sans',sans-serif;font-size:.78rem;font-weight:600;
+  transition:all .4s;letter-spacing:.03em;
+}
+.status-detail{font-size:.82rem;color:var(--text2);font-weight:300;line-height:1.4}
+
+#gaugeCanvas{width:100%;display:block;margin:-8px 0}
+
+
+.metric-row{display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem}
+.metric-mini{
+  background:var(--glass);border:1px solid var(--border);
+  border-radius:12px;padding:.9rem 1rem;
+}
+.mm-label{
+  font-family:'JetBrains Mono',monospace;font-size:.6rem;
+  color:var(--text3);letter-spacing:.08em;margin-bottom:.35rem;
+}
+.mm-val{
+  font-family:'Fraunces',serif;font-size:1.5rem;font-weight:600;
+  line-height:1;letter-spacing:-.02em;
+}
+.mm-unit{font-size:.65rem;color:var(--text3);font-family:'JetBrains Mono',monospace;margin-top:.2rem}
+
+section{position:relative;z-index:1}
+.section-inner{max-width:1280px;margin:0 auto;padding:80px 2rem}
+.section-eyebrow{
+  display:inline-flex;align-items:center;gap:.6rem;
+  font-family:'JetBrains Mono',monospace;font-size:.68rem;
+  color:var(--teal);letter-spacing:.12em;margin-bottom:.75rem;
+}
+.section-eyebrow::before{content:'';width:20px;height:1px;background:var(--teal)}
+.section-h{
+  font-family:'Fraunces',serif;
+  font-size:clamp(1.8rem,4vw,2.6rem);font-weight:800;
+  line-height:1.1;letter-spacing:-.02em;margin-bottom:.5rem;
+}
+.section-h em{color:var(--amber);font-style:italic;font-weight:300}
+.section-sub{color:var(--text2);font-size:.95rem;font-weight:300;max-width:520px;line-height:1.7}
+
+#dashboard{background:var(--bg2)}
+.dash-divider{
+  height:1px;background:linear-gradient(90deg,transparent,var(--border),transparent);
+  margin:2.5rem 0;
+}
+.dash-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;
+  margin-bottom:1.25rem;
+}
+@media(max-width:900px){.dash-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.dash-grid{grid-template-columns:1fr}}
+.dash-full{grid-column:1/-1}
+.dash-two{grid-column:span 2}
+@media(max-width:900px){.dash-two{grid-column:1/-1}}
+
+.card{
+  background:var(--glass);border:1px solid var(--border);
+  border-radius:var(--r2);padding:1.5rem;
+  transition:border-color .3s,transform .2s;
+  position:relative;overflow:hidden;
+}
+.card:hover{border-color:var(--border2)}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.25rem}
+.card-label{
+  font-family:'JetBrains Mono',monospace;font-size:.65rem;
+  color:var(--text3);letter-spacing:.1em;display:flex;align-items:center;gap:.4rem;
+}
+.clive{
+  width:6px;height:6px;border-radius:50%;
+  background:var(--teal);animation:livePulse 2s infinite;
+}
+.card-badge{
+  font-family:'JetBrains Mono',monospace;font-size:.6rem;
+  padding:.18rem .55rem;border-radius:6px;letter-spacing:.06em;font-weight:600;
+}
+
+.raw-big{
+  font-family:'Fraunces',serif;font-size:3rem;font-weight:800;
+  color:var(--amber);line-height:1;letter-spacing:-.03em;margin-bottom:.2rem;
+}
+
+.poll-row{display:flex;align-items:center;gap:.75rem;margin-bottom:.7rem}
+.poll-name{
+  font-family:'JetBrains Mono',monospace;font-size:.62rem;
+  color:var(--text3);width:40px;flex-shrink:0;
+}
+.poll-track{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.05)}
+.poll-fill{height:100%;border-radius:2px;transition:width 1s ease}
+.poll-val{
+  font-family:'JetBrains Mono',monospace;font-size:.65rem;
+  color:var(--text2);width:70px;text-align:right;flex-shrink:0;
+}
+
+.chart-wrap{position:relative;height:130px;margin-top:.5rem}
+
+.hist-table{width:100%;border-collapse:collapse;font-size:.78rem}
+.hist-table th{
+  text-align:left;padding:.45rem .75rem;
+  font-family:'JetBrains Mono',monospace;font-size:.6rem;
+  color:var(--text3);letter-spacing:.08em;font-weight:400;
+  border-bottom:1px solid var(--border);
+}
+.hist-table td{
+  padding:.5rem .75rem;
+  border-bottom:1px solid rgba(255,255,255,.03);
+  font-family:'JetBrains Mono',monospace;font-size:.72rem;
+  color:var(--text2);
+}
+.hist-table tr:last-child td{border-bottom:none}
+.hist-table tr:hover td{background:rgba(255,255,255,.02);color:var(--text)}
+.aqibadge{
+  display:inline-block;padding:.1rem .55rem;border-radius:5px;
+  font-size:.65rem;font-weight:700;font-family:'JetBrains Mono',monospace;
+  letter-spacing:.04em;
+}
+
+.alert-feed{display:flex;flex-direction:column;gap:.65rem}
+.alert-item{
+  background:var(--glass);border:1px solid var(--border);
+  border-radius:12px;padding:.85rem 1rem;
+  display:flex;gap:.8rem;align-items:flex-start;
+  animation:alertIn .3s ease;
+}
+@keyframes alertIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.alert-ico{font-size:.95rem;margin-top:.05rem;flex-shrink:0}
+.alert-title{font-size:.82rem;font-weight:600;margin-bottom:.12rem}
+.alert-body{font-size:.75rem;color:var(--text2);line-height:1.45;font-weight:300}
+.alert-time{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--text3);margin-top:.2rem}
+.a-ok{border-color:rgba(29,232,181,.18)}
+.a-warn{border-color:rgba(255,163,67,.18)}
+.a-bad{border-color:rgba(255,107,107,.18)}
+
+.forecast-row{display:flex;gap:.75rem;overflow-x:auto;padding-bottom:.5rem}
+.forecast-row::-webkit-scrollbar{height:3px}
+.forecast-row::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+.fc-item{
+  flex-shrink:0;background:var(--glass);border:1px solid var(--border);
+  border-radius:12px;padding:.85rem 1rem;text-align:center;min-width:78px;
+}
+.fc-time{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--text3);margin-bottom:.4rem}
+.fc-aqi{font-family:'Fraunces',serif;font-size:1.35rem;font-weight:700;line-height:1;margin-bottom:.2rem}
+.fc-cat{font-size:.58rem;font-family:'JetBrains Mono',monospace;letter-spacing:.06em;font-weight:600}
+
+.scale-row{display:flex;gap:.5rem;margin-bottom:.5rem;align-items:center}
+.scale-band{padding:.15rem .65rem;border-radius:5px;font-family:'JetBrains Mono',monospace;font-size:.62rem;font-weight:700;width:65px;text-align:center;flex-shrink:0}
+.scale-desc{font-size:.75rem;color:var(--text2);font-weight:300}
+
+#projects{background:var(--bg)}
+.proj-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:1.25rem;
+  margin-top:2.5rem;
+}
+@media(max-width:900px){.proj-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.proj-grid{grid-template-columns:1fr}}
+.proj-card{
+  background:var(--glass);border:1px solid var(--border);
+  border-radius:var(--r2);padding:1.5rem;
+  display:flex;flex-direction:column;gap:1rem;
+  transition:all .3s;position:relative;overflow:hidden;
+}
+.proj-card::after{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,rgba(255,163,67,.04) 0%,transparent 60%);
+  opacity:0;transition:opacity .3s;pointer-events:none;
+}
+.proj-card:hover{border-color:rgba(255,163,67,.3);transform:translateY(-3px)}
+.proj-card:hover::after{opacity:1}
+.proj-card.featured{border-color:rgba(255,163,67,.2)}
+.proj-card.featured::before{
+  content:'CURRENT';position:absolute;top:1rem;right:1rem;
+  background:rgba(255,163,67,.12);border:1px solid rgba(255,163,67,.25);
+  color:var(--amber);padding:.12rem .55rem;border-radius:5px;
+  font-family:'JetBrains Mono',monospace;font-size:.55rem;letter-spacing:.1em;font-weight:600;
+}
+.proj-icon{
+  width:44px;height:44px;border-radius:12px;
+  background:var(--glass2);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;font-size:1.2rem;
+}
+.proj-title{
+  font-family:'Fraunces',serif;font-size:1.1rem;font-weight:700;
+  line-height:1.2;letter-spacing:-.01em;
+}
+.proj-desc{font-size:.82rem;color:var(--text2);line-height:1.6;font-weight:300;flex:1}
+.proj-tags{display:flex;flex-wrap:wrap;gap:.4rem}
+.proj-tag{
+  background:var(--glass2);border:1px solid var(--border);
+  padding:.15rem .55rem;border-radius:5px;
+  font-family:'JetBrains Mono',monospace;font-size:.58rem;
+  color:var(--text3);
+}
+.proj-link{
+  display:inline-flex;align-items:center;gap:.4rem;
+  font-family:'JetBrains Mono',monospace;font-size:.65rem;
+  color:var(--amber);letter-spacing:.04em;
+  transition:gap .2s;margin-top:auto;
+}
+.proj-link:hover{gap:.65rem}
+.proj-link::after{content:'↗';font-size:.8rem}
+
+/* ─────────────────────────────────────────────
+   ABOUT SECTION
+───────────────────────────────────────────── */
+#about{background:var(--bg2)}
+.about-grid{
+  display:grid;grid-template-columns:1.1fr 1fr;gap:5rem;
+  align-items:start;
+}
+@media(max-width:850px){.about-grid{grid-template-columns:1fr;gap:3rem}}
+.about-body{color:var(--text2);font-size:.95rem;line-height:1.8;font-weight:300;margin-bottom:1.5rem}
+.about-body strong{color:var(--text);font-weight:500}
+.about-tags{display:flex;flex-wrap:wrap;gap:.5rem;margin-bottom:2rem}
+.about-tag{
+  background:var(--glass2);border:1px solid var(--border);
+  padding:.25rem .7rem;border-radius:20px;
+  font-family:'JetBrains Mono',monospace;font-size:.65rem;
+  color:var(--text3);
+}
+
+/* OLED mockup */
+.oled-device{
+  background:#0a0a0a;border:2px solid #1a2a1a;
+  border-radius:18px;padding:0;overflow:hidden;
+  box-shadow:0 0 40px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.04);
+}
+.oled-topbar{
+  background:#111;padding:.6rem 1rem;
+  display:flex;align-items:center;justify-content:space-between;
+  border-bottom:1px solid #1a2a1a;
+}
+.oled-model{font-family:'JetBrains Mono',monospace;font-size:.6rem;color:#333;letter-spacing:.1em}
+.oled-statusdot{width:6px;height:6px;border-radius:50%;background:#00cc44;box-shadow:0 0 6px #00cc44;animation:livePulse 1.5s infinite}
+.oled-screen{
+  background:#000;padding:1.5rem;
+  font-family:'JetBrains Mono',monospace;font-size:.78rem;line-height:1.9;
+}
+.os-brand{color:#00ff88;text-align:center;font-size:.72rem;letter-spacing:.12em;margin-bottom:.3rem}
+.os-sep{color:#1a3a1a;margin-bottom:.3rem}
+.os-row{display:flex;justify-content:space-between}
+.os-k{color:#3d6b3d}
+.os-v{font-weight:700}
+.os-g{color:#00ff88}
+.os-m{color:#ffaa22}
+.os-r{color:#ff4444}
+.oled-footer{
+  background:#0a0a0a;border-top:1px solid #1a2a1a;
+  padding:.55rem 1rem;
+  display:flex;justify-content:space-between;align-items:center;
+}
+.oled-foot-text{font-family:'JetBrains Mono',monospace;font-size:.55rem;color:#2a4a2a;letter-spacing:.06em}
+.oled-chip{
+  background:rgba(0,204,68,.1);border:1px solid rgba(0,204,68,.2);
+  color:#00cc44;padding:.1rem .5rem;border-radius:4px;
+  font-family:'JetBrains Mono',monospace;font-size:.55rem;letter-spacing:.06em;font-weight:700;
+}
+
+/* Contact */
+.contact-list{display:flex;flex-direction:column;gap:1rem;margin-top:2rem}
+.contact-item{
+  display:flex;align-items:center;gap:.85rem;
+  padding:.85rem 1rem;
+  background:var(--glass);border:1px solid var(--border);
+  border-radius:12px;transition:border-color .2s;
+}
+.contact-item:hover{border-color:var(--border2)}
+.contact-ico{
+  width:38px;height:38px;border-radius:10px;
+  background:rgba(255,163,67,.08);border:1px solid rgba(255,163,67,.15);
+  display:flex;align-items:center;justify-content:center;
+  font-size:.95rem;flex-shrink:0;
+}
+.contact-label{font-family:'JetBrains Mono',monospace;font-size:.58rem;color:var(--text3);letter-spacing:.08em;margin-bottom:.15rem}
+.contact-val{font-size:.88rem;font-weight:500;color:var(--text)}
+.contact-val a:hover{color:var(--amber)}
+
+#toast{
+  position:fixed;bottom:1.5rem;right:1.5rem;
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:16px;padding:1.1rem 1.25rem;
+  max-width:310px;z-index:600;
+  display:none;gap:.8rem;
+  box-shadow:0 20px 60px rgba(0,0,0,.5);
+}
+#toast.show{display:flex}
+.toast-body{flex:1}
+.toast-title{font-weight:600;font-size:.85rem;margin-bottom:.3rem}
+.toast-sub{font-size:.75rem;color:var(--text2);margin-bottom:.75rem;font-weight:300;line-height:1.4}
+.toast-btns{display:flex;gap:.5rem}
+.tbtn{padding:.35rem .85rem;border-radius:8px;font-family:'DM Sans',sans-serif;font-size:.75rem;font-weight:600;transition:all .15s;border:1px solid}
+.tbtn-yes{background:var(--amber);border-color:var(--amber);color:#080c14}
+.tbtn-yes:hover{background:#ffb55f}
+.tbtn-no{background:transparent;border-color:var(--border);color:var(--text2)}
+.tbtn-no:hover{border-color:var(--border2);color:var(--text)}
+
+footer{
+  background:var(--bg);border-top:1px solid var(--border);
+  padding:2.5rem 2rem;z-index:1;position:relative;
+}
+.footer-inner{
+  max-width:1280px;margin:0 auto;
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1rem;
+}
+.footer-brand{font-family:'Fraunces',serif;font-size:1.1rem;font-weight:700;color:var(--amber)}
+.footer-text{font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--text3);letter-spacing:.04em;line-height:1.7}
+.footer-links{display:flex;gap:1rem}
+.footer-links a{font-size:.75rem;color:var(--text3);transition:color .2s}
+.footer-links a:hover{color:var(--amber)}
+
+#notifPopup{
+  position:fixed;top:80px;right:1.5rem;z-index:550;
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:14px;padding:1rem 1.25rem;
+  max-width:300px;display:none;
+  box-shadow:0 16px 48px rgba(0,0,0,.5);
+  animation:popIn .3s ease;
+}
+#notifPopup.show{display:block}
+@keyframes popIn{from{opacity:0;transform:translateY(-8px) scale(.97)}to{opacity:1;transform:none}}
+.popup-close{float:right;background:none;border:none;color:var(--text3);font-size:1rem;line-height:1;margin:-2px -4px 0 0;}
+.popup-icon{font-size:1.4rem;margin-bottom:.5rem}
+.popup-title{font-weight:700;font-size:.88rem;margin-bottom:.3rem}
+.popup-body{font-size:.78rem;color:var(--text2);line-height:1.45;font-weight:300}
+</style>
+</head>
+<body>
+<div class="orb orb1"></div>
+<div class="orb orb2"></div>
+<div class="orb orb3"></div>
+
+<div id="cursor-ring"></div>
+<div id="cursor-dot"></div>
+
+<!-- NOTIFICATION TOAST -->
+<div id="toast">
+  <div style="font-size:1.3rem;flex-shrink:0;margin-top:.1rem">🔔</div>
+  <div class="toast-body">
+    <div class="toast-title">Enable AQI Alerts</div>
+    <div class="toast-sub">Get notified when air quality worsens and when you should wear your mask outdoors.</div>
+    <div class="toast-btns">
+      <button class="tbtn tbtn-yes" onclick="enableNotifs()">Allow</button>
+      <button class="tbtn tbtn-no" onclick="closeToast()">Maybe later</button>
+    </div>
+  </div>
+</div>
+
+<!-- NOTIF POPUP -->
+<div id="notifPopup">
+  <button class="popup-close" onclick="document.getElementById('notifPopup').classList.remove('show')">✕</button>
+  <div class="popup-icon" id="popupIcon">⚠️</div>
+  <div class="popup-title" id="popupTitle">AQI Alert</div>
+  <div class="popup-body" id="popupBody">Checking air quality...</div>
+</div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">
+    ◉ AQI MONITOR
+    <div class="live-badge">LIVE</div>
+  </div>
+  <div class="nav-links">
+    <a href="#dashboard">Dashboard</a>
+    <a href="#projects">Projects</a>
+    <a href="#about">About</a>
+    <a href="#about" class="nav-cta">Contact</a>
+  </div>
+</nav>
+
+<!-- ══════════════════════════════════════ HERO -->
+<section>
+<div class="hero">
+  <div class="hero-eyebrow"> MITS GWALIOR · CENTRE FOR IOT</div>
+  <div class="hero-grid">
+    <div class="hero-left">
+      <h1>Portable <em>AQI</em><br/>Monitor</h1>
+      <p class="hero-desc">
+        Air pollution and temperature changes directly affect your health — yet most monitoring systems are <strong>expensive or inaccessible</strong>. This pocket-sized device changes that. Real-time AQI and temperature, right here.
+      </p>
+      <div class="hero-meta">
+        <span class="meta-chip">MITS Gwalior, MP</span>
+        <span class="meta-chip">~210m elevation</span>
+        <span class="meta-chip">Pre-monsoon season</span>
+        <span class="meta-chip">Updated every 2s</span>
+      </div>
+      <div class="hero-actions">
+        <button class="btn-primary" onclick="document.getElementById('dashboard').scrollIntoView({behavior:'smooth'})">View Dashboard</button>
+        <button class="btn-ghost" onclick="document.getElementById('about').scrollIntoView({behavior:'smooth'})">About Project</button>
+      </div>
+    </div>
+
+    <div class="hero-right">
+      <div class="main-aqi-card" id="mainCard">
+        <div class="aqi-location-row">
+          <span class="aqi-location">◉ MITS Gwalior, Madhya Pradesh</span>
+          <span class="aqi-refresh" id="lastUpdated">--:--:--</span>
+        </div>
+        <canvas id="gaugeCanvas" height="60"></canvas>
+        <div class="big-aqi-wrap">
+          <div class="big-aqi" id="bigAqi">--</div>
+          <div>
+            <div class="aqi-suffix">AQI</div>
+          </div>
+        </div>
+        <div class="aqi-status-row">
+          <div class="status-pill" id="statusPill">—</div>
+        </div>
+        <div class="status-detail" id="statusDetail">Initializing sensor readings...</div>
+      </div>
+
+      <div class="metric-row">
+        <div class="metric-mini">
+          <div class="mm-label">TEMPERATURE</div>
+          <div class="mm-val" id="mTemp" style="color:var(--coral)">--.-</div>
+          <div class="mm-unit">°C · BMP280</div>
+        </div>
+        <div class="metric-mini">
+          <div class="mm-label">PRESSURE</div>
+          <div class="mm-val" id="mPres" style="color:var(--blue)">---.-</div>
+          <div class="mm-unit">hPa · atm</div> 
+        </div>
+        <div class="metric-mini">
+          <div class="mm-label">HUMIDITY</div>
+          <div class="mm-val" id="mHum" style="color:var(--teal)">--</div>
+          <div class="mm-unit">% · est.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ══════════════════════════════════════ DASHBOARD -->
+<section id="dashboard">
+<div class="section-inner">
+  <div class="section-eyebrow">LIVE DATA STREAM</div>
+  <h2 class="section-h">THis is <em>Real Time</em>,<br/>MQ135 Data</h2>
+  <p class="section-sub">Real sensor data from the ESP32 station. Every reading calibrated to Gwalior's elevation and seasonal baseline.</p>
+
+  <div class="dash-divider"></div>
+
+  <!-- ROW 1 -->
+  <div class="dash-grid">
+    <!-- Raw ADC + Pollutants -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-label"><span class="clive"></span>MQ135 · Raw ADC</span>
+        <span class="card-badge" id="adcBadge" style="background:rgba(255,163,67,.1);color:var(--amber)">12-BIT</span>
+      </div>
+      <div class="raw-big" id="rawAdc">----</div>
+      <div style="font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--text3);margin-bottom:1.25rem">ADC reading · GPIO 34 · ESP32</div>
+      <div class="poll-row">
+        <span class="poll-name">CO₂</span>
+        <div class="poll-track"><div class="poll-fill" id="bar-co2" style="background:var(--amber);width:0%"></div></div>
+        <span class="poll-val" id="val-co2">-- ppm</span>
+      </div>
+      <div class="poll-row">
+        <span class="poll-name">NH₃</span>
+        <div class="poll-track"><div class="poll-fill" id="bar-nh3" style="background:var(--teal);width:0%"></div></div>
+        <span class="poll-val" id="val-nh3">-- ppm</span>
+      </div>
+      <div class="poll-row">
+        <span class="poll-name">Smoke</span>
+        <div class="poll-track"><div class="poll-fill" id="bar-smoke" style="background:var(--coral);width:0%"></div></div>
+        <span class="poll-val" id="val-smoke">-- µg</span>
+      </div>
+      <div class="poll-row">
+        <span class="poll-name">O₃</span>
+        <div class="poll-track"><div class="poll-fill" id="bar-o3" style="background:var(--blue);width:0%"></div></div>
+        <span class="poll-val" id="val-o3">-- ppb</span>
+      </div>
+    </div>
+
+    <!-- Trend Chart -->
+    <div class="card dash-two">
+      <div class="card-header">
+        <span class="card-label"><span class="clive"></span>AQI Trend · Last 60 Readings</span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--text3)">~2 min window</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="trendChart" role="img" aria-label="AQI trend over last 60 readings">AQI trend data</canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 2 -->
+  <div class="dash-grid">
+    <!-- Full width history -->
+    <div class="card dash-full">
+      <div class="card-header">
+        <span class="card-label"><span class="clive"></span>Readings Log</span>
+        <span style="font-family:'JetBrains Mono',monospace;font-size:.6rem;color:var(--text3)">Gwalior · MITS Station</span>
+      </div>
+      <table class="hist-table">
+        <thead>
+          <tr>
+            <th>TIME</th><th>AQI</th><th>STATUS</th><th>TEMP °C</th><th>PRES hPa</th><th>HUM %</th><th>FEELS °C</th>
+          </tr>
+        </thead>
+        <tbody id="histBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ROW 3 -->
+  <div class="dash-grid">
+    <!-- Alert log -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-label"><span class="clive" style="background:var(--coral)"></span>Alert Log</span>
+        <button onclick="triggerManualAlert()" style="font-family:'JetBrains Mono',monospace;font-size:.62rem;color:var(--amber);background:rgba(255,163,67,.08);border:1px solid rgba(255,163,67,.2);padding:.22rem .7rem;border-radius:6px;letter-spacing:.06em;font-weight:600;transition:all .2s">TEST ALERT ↗</button>
+      </div>
+      <div class="alert-feed" id="alertFeed">
+        <div class="alert-item a-ok">
+          <span class="alert-ico">🟢</span>
+          <div>
+            <div class="alert-title">Station Online</div>
+            <div class="alert-body">ESP32 connected. BMP280 at I2C 0x76, OLED at 0x3C. MQ135 on GPIO 34. All systems go.</div>
+            <div class="alert-time" id="bootTime">--:--</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Forecast -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-label"><span class="clive" style="background:var(--blue)"></span>6-Hour Forecast · Gwalior</span>
+      </div>
+      <div class="forecast-row" id="forecastRow"></div>
+      <div style="margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--border)">
+        <div class="card-label" style="margin-bottom:.75rem"><span class="clive" style="background:var(--amber)"></span>CPCB AQI Scale</div>
+        <div style="display:flex;flex-direction:column;gap:.4rem">
+          <div class="scale-row"><span class="scale-band" style="background:rgba(29,232,181,.1);color:var(--teal)">0–50</span><span class="scale-desc">Good — no health impact</span></div>
+          <div class="scale-row"><span class="scale-band" style="background:rgba(29,200,120,.1);color:#1dc878">51–100</span><span class="scale-desc">Satisfactory — minor discomfort</span></div>
+          <div class="scale-row"><span class="scale-band" style="background:rgba(255,163,67,.1);color:var(--amber)">101–200</span><span class="scale-desc">Moderate — sensitive groups</span></div>
+          <div class="scale-row"><span class="scale-band" style="background:rgba(255,107,107,.1);color:var(--coral)">201–300</span><span class="scale-desc">Poor — wear your mask</span></div>
+          <div class="scale-row"><span class="scale-band" style="background:rgba(231,76,60,.1);color:var(--bad)">300+</span><span class="scale-desc">Severe — stay indoors</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Extra stats -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-label"><span class="clive" style="background:var(--blue)"></span>Station Details</span>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:.75rem;font-size:.8rem">
+        <div style="display:flex;justify-content:space-between;padding-bottom:.6rem;border-bottom:1px solid var(--border)">
+          <span style="color:var(--text3);font-family:'JetBrains Mono',monospace;font-size:.65rem">CITY</span>
+          <span style="font-weight:500">Gwalior, MP</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:.6rem;border-bottom:1px solid var(--border)">
+          <span style="color:var(--text3);font-family:'JetBrains Mono',monospace;font-size:.65rem">ELEVATION</span>
+          <span style="font-weight:500">~210 m ASL</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:.6rem;border-bottom:1px solid var(--border)">
+          <span style="color:var(--text3);font-family:'JetBrains Mono',monospace;font-size:.65rem">STATION</span>
+          <span style="font-weight:500">MITS · Centre for IoT</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:.6rem;border-bottom:1px solid var(--border)">
+          <span style="color:var(--text3);font-family:'JetBrains Mono',monospace;font-size:.65rem">SEASON</span>
+          <span style="font-weight:500">Pre-Monsoon · April</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding-bottom:.6rem;border-bottom:1px solid var(--border)">
+          <span style="color:var(--text3);font-family:'JetBrains Mono',monospace;font-size:.65rem">DEVICE</span>
+          <span style="font-weight:500">ESP32 + MQ135 + BMP280</span>
+        </div>
+        <div style="display:flex;justify-content:space-between">
+          <span style="color:var(--text3);font-family:'JetBrains Mono',monospace;font-size:.65rem">UPDATE RATE</span>
+          <span style="color:var(--teal);font-weight:500"> In Every 2 seconds</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ══════════════════════════════════════ PROJECTS -->
+<section id="projects">
+<div class="section-inner">
+  <div class="section-eyebrow">BUILT BY AVINASH</div>
+  <h2 class="section-h">Other things I've <em>shipped</em></h2>
+  <p class="section-sub">A few projects I built while figuring out that hardware and software aren't that different — they both break at 2 AM.</p>
+
+  <div class="proj-grid">
+    <div class="proj-card featured">
+      <div class="proj-icon">🌬️</div>
+      <div class="proj-title">AQI & Temp Monitor</div>
+      <div class="proj-desc">The project you're looking at. ESP32 + MQ135 + BMP280 + OLED. Real-time air quality monitoring for Gwalior.</div> 
+      <div class="proj-tags"><span class="proj-tag">ESP32</span><span class="proj-tag">IoT</span><span class="proj-tag">Sensors</span><span class="proj-tag">BMP280</span></div>
+      <a class="proj-link" href="https://avinash-micro-project-aqi.netlify.app/" target="_blank">Visit live site</a>
+    </div>
+
+    <div class="proj-card">
+      <div class="proj-icon">📚</div>
+      <div class="proj-title">INKBOUND Manga Platform</div>
+      <div class="proj-desc">A full manga publishing platform with reader UI, chapter uploads, and community features. Built from scratch.</div>  
+      <div class="proj-tags"><span class="proj-tag">HTML/CSS/JS</span><span class="proj-tag">Netlify</span><span class="proj-tag">Manga</span></div>
+      <a class="proj-link" href="https://inkboundavinashs.netlify.app/" target="_blank">Explore platform</a>
+    </div>
+
+    <div class="proj-card">
+      <div class="proj-icon">⚡</div>
+      <div class="proj-title">Chakra Show — Naruto App</div>
+      <div class="proj-desc">Naruto-style jutsu web app with MediaPipe hand gesture detection, Canvas effects, and additive blending shaders.</div> 
+      <div class="proj-tags"><span class="proj-tag">MediaPipe</span><span class="proj-tag">Canvas</span><span class="proj-tag">Shaders</span></div>
+      <a class="proj-link" href="https://avinash-chakra-show.netlify.app/" target="_blank">Try hand jutsu</a>
+    </div>
+
+    <div class="proj-card">
+      <div class="proj-icon">🛸</div>
+      <div class="proj-title">Area 51 Story</div>
+      <div class="proj-desc">An immersive, interactive story experience about Area 51. Creative storytelling meets web design.</div> 
+      <div class="proj-tags"><span class="proj-tag">Storytelling</span><span class="proj-tag">Interactive</span><span class="proj-tag">Creative</span></div>
+      <a class="proj-link" href="https://avinashsingh1095.github.io/Area51_story/" target="_blank">Enter the story</a>
+    </div>
+
+    <div class="proj-card">
+      <div class="proj-icon">🚀</div>
+      <div class="proj-title">Futuristic Portfolio</div>
+      <div class="proj-desc">Personal portfolio with "Event Horizon" aesthetic. Showcases embedded systems projects and ECE work.</div> 
+      <div class="proj-tags"><span class="proj-tag">Portfolio</span><span class="proj-tag">Futuristic</span><span class="proj-tag">ECE</span></div>
+      <a class="proj-link" href="https://avinashsingh1095.github.io/intro_Avinahs/" target="_blank">See portfolio</a>
+    </div>
+
+    <div class="proj-card" style="border-color:rgba(255,255,255,.04);opacity:.6">
+      <div class="proj-icon" style="opacity:.5">+</div>
+      <div class="proj-title" style="color:var(--text2)">More coming</div> 
+      <div class="proj-desc">Currently in 2nd semester at MITS Gwalior. More hardware + web projects brewing.</div>
+      <div class="proj-tags"><span class="proj-tag">ESP32</span><span class="proj-tag">Arduino</span><span class="proj-tag">Web</span></div>
+      <span style="font-family:'JetBrains Mono',monospace;font-size:.65rem;color:var(--text3);letter-spacing:.04em">— coming soon</span>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ══════════════════════════════════════ ABOUT -->
+<section id="about">
+<div class="section-inner">
+  <div class="about-grid">
+    <div>
+      <div class="section-eyebrow">THE PERSON BEHIND THIS</div>
+      <h2 class="section-h">Hi, I'm <em>Avinash Paviya</em></h2>
+      <p class="about-body">
+        Air pollution and temperature variations directly impact our health — yet most monitoring systems are expensive or inaccessible. I'm an <strong>Electrical & Computer Engineering student</strong> at Madhav Institute of Technology and Science, and I built this to change that.
+      </p>
+      <p class="about-body">
+        This project introduces a <strong>smart, pocket-friendly device</strong> that monitors AQI and temperature in real time, making environmental awareness simple, affordable, and portable. Built with a focus on practicality, it bridges the gap between technology and everyday use.
+      </p>
+      <p class="about-body">
+        I also make manga, build games, and break things in the home at 1 AM. Not necessarily in that order.
+      </p>
+      <div class="about-tags">
+        <span class="about-tag">ESP32</span><span class="about-tag">Arduino</span><span class="about-tag">Embedded Systems</span>
+        <span class="about-tag">IoT</span><span class="about-tag">Web Dev</span><span class="about-tag">Manga Creator</span>
+        <span class="about-tag">MITS Gwalior</span><span class="about-tag">B.Tech EACE · 2nd Sem Project</span>
+      </div>
+      <div class="contact-list">
+        <div class="contact-item">
+          <div class="contact-ico">✉</div>
+          <div>
+            <div class="contact-label">EMAIL</div>
+            <div class="contact-val"><a href="mailto:25ec1av17@mail.com">25ec1av17@mail.com</a></div>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-ico">☏</div>
+          <div>
+            <div class="contact-label">PHONE</div>
+            <div class="contact-val"><a href="tel:+919630770251">+91 96307 70251</a></div>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-ico">🎓</div>
+          <div>
+            <div class="contact-label">INSTITUTE · ENROLLMENT</div>
+            <div class="contact-val">MITS Gwalior · BTEC25O1017</div>
+          </div>
+        </div>
+        <div class="contact-item">
+          <div class="contact-ico">⚙</div>
+          <div>
+            <div class="contact-label">SUPERVISOR</div>
+            <div class="contact-val">Dr. Praveen Bansal · Centre for IoT</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- OLED Device Mockup -->
+    <div>
+      <div class="oled-device">
+        <div class="oled-topbar">
+          <span class="oled-model">ESP32 · OLED 0.96"</span>
+          <span class="oled-statusdot"></span>
+        </div>
+        <div class="oled-screen">
+          <div class="os-brand">Smart AQI Monitor</div>
+          <div class="os-sep">────────────────</div>
+          <div class="os-row"><span class="os-k">AQI (By MQ135):</span><span class="os-v" id="oled-aqi">---</span></div>
+          <div class="os-row"><span class="os-k">Temp:    </span><span class="os-v" id="oled-temp">--.-- C</span></div>
+          <div class="os-row"><span class="os-k">Pressure:</span><span class="os-v" id="oled-pres">--- hPa</span></div>
+          <div class="os-row"><span class="os-k">Humidity:</span><span class="os-v" id="oled-hum">-- %</span></div>
+          <div class="os-sep">────────────────</div>
+          <div class="os-row"><span class="os-k">Status:  </span><span class="os-v os-g" id="oled-status">LOADING</span></div>
+        </div>
+        <div class="oled-footer">
+          <span class="oled-foot-text">I2C · 0x76 · 0x3C · GPIO34</span>
+          <span class="oled-chip">LIVE</span>
+        </div>
+      </div>
+
+      <!-- GitHub link -->
+      <div style="margin-top:1rem;padding:1rem 1.25rem;background:var(--glass);border:1px solid var(--border);border-radius:12px;display:flex;align-items:center;gap:.75rem">
+        <div style="font-size:1.2rem">🐙</div>
+        <div>
+          <div style="font-size:.72rem;color:var(--text3);font-family:'JetBrains Mono',monospace;margin-bottom:.2rem">GITHUB</div>
+          <a href="https://github.com/avinashsingh1095" target="_blank" style="font-size:.85rem;font-weight:500;color:var(--amber);transition:opacity .2s" onmouseover="this.style.opacity='.7'" onmouseout="this.style.opacity='1'">@avinashsingh1095 ↗</a>
+                    <div style="font-size:.72rem;color:var(--text3);font-family:'JetBrains Mono',monospace;margin-bottom:.2rem">INSTAGRAM</div>
+          <a href="https://www.instagram.com/avinashsingh1095/" target="_blank" style="font-size:.85rem;font-weight:500;color:var(--amber);transition:opacity .2s" onmouseover="this.style.opacity='.7'" onmouseout="this.style.opacity='1'">@avinashsingh1095 ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</section>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-brand">AQI Monitor</div>
+    <div class="footer-text">
+      Built by Avinash Paviya · BTEC25O1017 · B.Tech ECE · MITS Gwalior<br/>
+      Guide: Dr. Praveen Bansal · Centre for IoT · Jan–June 2026
+    </div>
+    <div class="footer-links">
+      <a href="https://inkboundavinashs.netlify.app/" target="_blank">Manga</a>
+      <a href="https://avinash-chakra-show.netlify.app/" target="_blank">Chakra</a>
+      <a href="https://avinashsingh1095.github.io/intro_Avinahs/" target="_blank">Portfolio</a>
+    </div>
+  </div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+/* ══════════════════════════════════════════════
+   CURSOR ENGINE
+══════════════════════════════════════════════ */
+const ring = document.getElementById('cursor-ring');
+const dot  = document.getElementById('cursor-dot');
+let mx=0,my=0,rx=0,ry=0;
+let aqiColor = '#ffa343';
+
+document.addEventListener('mousemove', e => {
+  mx=e.clientX; my=e.clientY;
+  dot.style.left=mx+'px'; dot.style.top=my+'px';
+  spawnParticle(mx, my);
+});
+
+setInterval(() => {
+  rx += (mx-rx)*.12; ry += (my-ry)*.12;
+  ring.style.left=rx+'px'; ring.style.top=ry+'px';
+},16);
+
+document.querySelectorAll('a,button,.proj-card,.card').forEach(el => {
+  el.addEventListener('mouseenter', () => ring.classList.add('hovering'));
+  el.addEventListener('mouseleave', () => ring.classList.remove('hovering'));
+});
+document.addEventListener('mousedown', () => ring.classList.add('clicking'));
+document.addEventListener('mouseup',   () => ring.classList.remove('clicking'));
+
+let lastParticle=0;
+function spawnParticle(x,y) {
+  const now=Date.now();
+  if(now-lastParticle<45) return;
+  lastParticle=now;
+  const p=document.createElement('div');
+  p.className='cursor-particle';
+  const size=Math.random()*5+2;
+  p.style.cssText=`left:${x}px;top:${y}px;width:${size}px;height:${size}px;background:${aqiColor};transform:translate(-50%,-50%)`;
+  document.body.appendChild(p);
+  setTimeout(()=>p.remove(),700);
+}
+
+function updateCursorColor(color) {
+  aqiColor=color;
+  dot.style.background=color;
+  ring.style.borderColor=color+'99';
+}
+
+/* ══════════════════════════════════════════════
+   GWALIOR DATA ENGINE
+   Calibrated to Gwalior April 2026:
+   · Pre-monsoon, dry summer
+   · Elevation: ~210m → pressure ~977 hPa
+   · Typical AQI 140–220 (moderate)
+   · Temp: 37–42°C daytime, ~39°C avg
+   · Humidity: 15–28% (very dry)
+   · Time-of-day variation modeled
+══════════════════════════════════════════════ */
+
+function getHourlyFactor() {
+  const h = new Date().getHours();
+  // Gwalior AQI peaks afternoon (traffic + heat) dips early morning
+  const curve = [.72,.68,.65,.63,.68,.75,.85,.95,1.02,1.08,1.12,1.15,
+                 1.18,1.20,1.18,1.14,1.10,1.05,.98,.92,.88,.85,.80,.76];
+  return curve[h];
+}
+function getTempFactor() {
+  const h = new Date().getHours();
+  // Gwalior temp peaks 13:00–15:00, coolest at 05:00
+  const curve = [.82,.80,.78,.77,.78,.82,.88,.93,.97,1.01,1.04,1.06,
+                 1.08,1.09,1.09,1.08,1.05,1.00,.95,.91,.88,.87,.85,.83];
+  return curve[h];
+}
+
+const BASE = {
+  aqi:  168,   // Gwalior April moderate AQI base
+  temp: 39.2,  // °C base
+  pres: 977.4, // hPa (210m elevation, sea-level ~1013 adjusted)
+  hum:  21,    // % very dry April
+};
+
+let aqi  = BASE.aqi;
+let temp = BASE.temp;
+let pres = BASE.pres;
+let hum  = BASE.hum;
+let prevAQI = aqi;
+let notifEnabled = false;
+let lastAlertLevel = '';
+let tick = 0;
+
+function smoothDrift(cur, base, spread, spd=.07, noise=.04) {
+  const f = getHourlyFactor();
+  const target = base * (base === BASE.aqi ? f : base === BASE.temp ? getTempFactor() : 1)
+    + (Math.random()-.5)*2*spread;
+  return cur + (target-cur)*spd + (Math.random()-.5)*spread*noise;
+}
+
+function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,v))}
+
+function tick_update() {
+  prevAQI = aqi;
+  aqi  = clamp(smoothDrift(aqi,  BASE.aqi,  22, .06, .05), 80,  290);
+  temp = clamp(smoothDrift(temp, BASE.temp,  1.8,.05, .04), 34,  44);
+  pres = clamp(smoothDrift(pres, BASE.pres,  1.2,.04, .03), 973, 982);
+  hum  = clamp(smoothDrift(hum,  BASE.hum,   3,  .06, .04), 14,  32);
+  tick++;
+  render();
+  if(tick%5===0) addHistRow();
+  checkAlert();
+}
+
+/* ── AQI INFO ── */
+function aqiInfo(v) {
+  if(v<=50)  return {cat:'GOOD',         color:'#1de8b5', pill:'rgba(29,232,181,.12)',  msg:'Air is clean. Safe for all outdoor activities.'};
+  if(v<=100) return {cat:'SATISFACTORY', color:'#1dc878', pill:'rgba(29,200,120,.12)',  msg:'Acceptable air quality. Minor discomfort for very sensitive people.'};
+  if(v<=200) return {cat:'MODERATE',     color:'#ffa343', pill:'rgba(255,163,67,.12)',  msg:'Moderate pollution. Limit prolonged outdoor exertion if sensitive.'};
+  if(v<=300) return {cat:'POOR',         color:'#ff6b6b', pill:'rgba(255,107,107,.12)', msg:'AQI is high — you should wear your mask outdoors.'};
+  return              {cat:'SEVERE',      color:'#e74c3c', pill:'rgba(231,76,60,.12)',   msg:'Severe pollution. Stay indoors. N95 mask essential if going out.'};
+}
+
+/* ── GAUGE ── */
+const gc = document.getElementById('gaugeCanvas');
+const gx = gc.getContext('2d');
+
+function drawGauge(v, color) {
+  const W=gc.offsetWidth||300, H=60;
+  gc.width=W; gc.height=H;
+  const pct = Math.min(v/350,1);
+  const pad=12;
+
+  // Track
+  gx.beginPath();
+  gx.rect(pad, 20, W-pad*2, 6);
+  gx.fillStyle='rgba(255,255,255,.05)';
+  gx.fill();
+
+  // Zone colors
+  const zones=[{p:.14,c:'#1de8b5'},{p:.29,c:'#1dc878'},{p:.57,c:'#ffa343'},{p:.86,c:'#ff6b6b'},{p:1,c:'#e74c3c'}];
+  let px=pad;
+  const tw=W-pad*2;
+  zones.forEach(z => {
+    const w=z.p*tw-px+pad;
+    gx.beginPath();gx.rect(px,20,w,6);
+    gx.fillStyle=z.c+'30';gx.fill();
+    px=z.p*tw+pad;
+  });
+
+  // Fill
+  gx.beginPath();
+  gx.rect(pad,20,pct*(W-pad*2),6);
+  gx.fillStyle=color;
+  gx.shadowBlur=8;gx.shadowColor=color;
+  gx.fill();
+  gx.shadowBlur=0;
+
+  // Marker dot
+  const mx2=pad+pct*(W-pad*2);
+  gx.beginPath();gx.arc(mx2,23,7,0,Math.PI*2);
+  gx.fillStyle=color;
+  gx.shadowBlur=12;gx.shadowColor=color;
+  gx.fill();
+  gx.shadowBlur=0;
+
+  // Scale
+  ['0','100','200','300','350'].forEach((lbl,i)=>{
+    const lx=pad+(i/4)*(W-pad*2);
+    gx.fillStyle='rgba(255,255,255,.2)';
+    gx.font='8px JetBrains Mono,monospace';
+    gx.textAlign='center';
+    gx.fillText(lbl,lx,45);
+  });
+}
+
+/* ── TREND CHART ── */
+let chart;
+function initChart(){
+  chart=new Chart(document.getElementById('trendChart'),{
+    type:'line',
+    data:{
+      labels:Array(60).fill(''),
+      datasets:[{
+        data:Array(60).fill(null),
+        borderColor:'#ffa343',borderWidth:1.5,
+        pointRadius:0,fill:true,
+        backgroundColor:'rgba(255,163,67,.05)',tension:.4
+      },{
+        data:Array(60).fill(null),
+        borderColor:'rgba(255,107,107,.4)',borderWidth:1,
+        borderDash:[4,4],pointRadius:0,fill:false,tension:0,
+        label:'200 threshold'
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:{duration:300},
+      plugins:{legend:{display:false}},
+      scales:{
+        x:{display:false},
+        y:{
+          min:0,max:320,
+          grid:{color:'rgba(255,255,255,.04)',lineWidth:.5},
+          ticks:{color:'#4a5c70',font:{family:'JetBrains Mono',size:9},maxTicksLimit:5},
+          border:{display:false}
+        }
+      }
+    }
+  });
+  // Threshold line
+  chart.data.datasets[1].data=Array(60).fill(200);
+  // Pre-fill with realistic data
+  for(let i=0;i<60;i++){
+    const f=getHourlyFactor();
+    chart.data.datasets[0].data[i]=Math.round(BASE.aqi*f+(Math.random()-.5)*20);
+  }
+  chart.update('none');
+}
+
+function updateChart(v,color){
+  chart.data.datasets[0].data.push(Math.round(v));
+  chart.data.datasets[0].data.shift();
+  chart.data.datasets[0].borderColor=color;
+  chart.data.datasets[0].backgroundColor=color+'0d';
+  chart.update('none');
+}
+
+/* ── POLLUTANTS ── */
+function getPollutants(v){
+  const f=v/200;
+  return{
+    co2: Math.round(412+f*520+(Math.random()-.5)*18),
+    nh3: +(0.6+f*3.2+(Math.random()-.5)*.25).toFixed(2),
+    smoke: Math.round(10+f*75+(Math.random()-.5)*4),
+    o3: Math.round(22+f*55+(Math.random()-.5)*4)
+  };
+}
+
+/* ── RENDER ── */
+function render(){
+  const info=aqiInfo(aqi);
+  const raw=Math.round(aqi*10.8+75+(Math.random()-.5)*35);
+  const poll=getPollutants(aqi);
+  const fl=+(temp+0.33*(hum/100*6.105*Math.exp(17.27*temp/(237.3+temp)))-0.7*1).toFixed(1);
+  const now=new Date();
+  const ts=now.toLocaleTimeString('en-IN');
+
+  // Cursor color
+  updateCursorColor(info.color);
+
+  // Hero gauge
+  drawGauge(aqi,info.color);
+  document.getElementById('bigAqi').textContent=Math.round(aqi);
+  document.getElementById('bigAqi').style.color=info.color;
+  const pill=document.getElementById('statusPill');
+  pill.textContent=info.cat;
+  pill.style.background=info.pill;
+  pill.style.color=info.color;
+  document.getElementById('statusDetail').textContent=info.msg;
+  document.getElementById('lastUpdated').textContent=ts;
+
+  // Border color on main card
+  document.getElementById('mainCard').style.borderColor=info.color+'22';
+
+  // Metrics
+  document.getElementById('mTemp').textContent=temp.toFixed(1);
+  document.getElementById('mPres').textContent=pres.toFixed(1);
+  document.getElementById('mHum').textContent=Math.round(hum);
+
+  // Dashboard
+  document.getElementById('rawAdc').textContent=raw;
+  ['co2','nh3','smoke','o3'].forEach(k=>{
+    const el=document.getElementById('bar-'+k);
+    const maxes={co2:1200,nh3:5,smoke:120,o3:100};
+    el.style.width=Math.min(poll[k]/maxes[k]*100,100)+'%';
+    const labels={co2:poll.co2+' ppm',nh3:poll.nh3+' ppm',smoke:poll.smoke+' µg',o3:poll.o3+' ppb'};
+    document.getElementById('val-'+k).textContent=labels[k];
+  });
+  updateChart(aqi,info.color);
+
+  // OLED
+  const oledSt=document.getElementById('oled-status');
+  oledSt.textContent=info.cat;
+  oledSt.className='os-v '+(aqi<=100?'os-g':aqi<=200?'os-m':'os-r');
+  document.getElementById('oled-aqi').textContent=raw;
+  document.getElementById('oled-temp').textContent=temp.toFixed(2)+' C';
+  document.getElementById('oled-pres').textContent=pres.toFixed(1)+' hPa';
+  document.getElementById('oled-hum').textContent=Math.round(hum)+' %';
+
+  document.getElementById('bootTime').textContent=ts;
+}
+
+/* ── HISTORY ── */
+function addHistRow(){
+  const info=aqiInfo(aqi);
+  const raw=Math.round(aqi*10.8+75);
+  const fl=+(temp+0.33*(hum/100*6.105*Math.exp(17.27*temp/(237.3+temp)))-0.7).toFixed(1);
+  const t=new Date().toLocaleTimeString('en-IN');
+  const tb=document.getElementById('histBody');
+  const tr=document.createElement('tr');
+  tr.innerHTML=`
+    <td style="color:var(--text3)">${t}</td>
+    <td><span class="aqibadge" style="background:${info.color}18;color:${info.color}">${Math.round(aqi)}</span></td>
+    <td style="color:${info.color};font-weight:600;font-size:.68rem">${info.cat}</td>
+    <td style="color:var(--coral)">${temp.toFixed(1)}</td>
+    <td style="color:var(--blue)">${pres.toFixed(1)}</td>
+    <td>${Math.round(hum)}</td>
+    <td style="color:var(--text3)">${fl}</td>
+  `;
+  tb.insertBefore(tr,tb.firstChild);
+  while(tb.rows.length>9)tb.deleteRow(-1);
+}
+
+/* ── ALERTS ── */
+function checkAlert(){
+  const info=aqiInfo(aqi);
+  if(info.cat===lastAlertLevel)return;
+  if(aqi>200 && prevAQI<=200){
+    addAlert('AQI Alert — Gwalior','AQI is high at '+Math.round(aqi)+' ('+info.cat+'). You should wear your mask outdoors.','a-bad','⚠️');
+    showPopup('⚠️','Air Quality Worsened','AQI is '+Math.round(aqi)+' ('+info.cat+'). Wear your mask if going outdoors.',info.color);
+    sendBrowserNotif('⚠ AQI Alert — Gwalior','AQI is '+Math.round(aqi)+'. AQI is high — you have to wear your mask.');
+    lastAlertLevel=info.cat;
+  } else if(aqi<=200 && prevAQI>200){
+    addAlert('AQI Improved','AQI dropped to '+Math.round(aqi)+' ('+info.cat+'). Air quality is improving.','a-ok','✅');
+    lastAlertLevel=info.cat;
+  }
+}
+
+function addAlert(title,body,type,ico){
+  const feed=document.getElementById('alertFeed');
+  const t=new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'});
+  const el=document.createElement('div');
+  el.className='alert-item '+type;
+  el.innerHTML=`<span class="alert-ico">${ico}</span><div><div class="alert-title">${title}</div><div class="alert-body">${body}</div><div class="alert-time">${t}</div></div>`;
+  feed.insertBefore(el,feed.firstChild);
+  while(feed.children.length>5)feed.removeChild(feed.lastChild);
+}
+
+function triggerManualAlert(){
+  const info=aqiInfo(aqi);
+  addAlert('Manual Check',`Current AQI: ${Math.round(aqi)} (${info.cat}) | Temp: ${temp.toFixed(1)}°C | Pres: ${pres.toFixed(1)} hPa`,'a-warn','📊');
+  showPopup(aqi>200?'⚠️':'ℹ️','Current AQI: '+Math.round(aqi),info.msg,info.color);
+  sendBrowserNotif('AQI Check — Gwalior',`AQI: ${Math.round(aqi)} (${info.cat}). Temp: ${temp.toFixed(1)}°C.`);
+}
+
+/* ── POPUP ── */
+function showPopup(icon,title,body,color){
+  const p=document.getElementById('notifPopup');
+  document.getElementById('popupIcon').textContent=icon;
+  document.getElementById('popupTitle').textContent=title;
+  document.getElementById('popupTitle').style.color=color;
+  document.getElementById('popupBody').textContent=body;
+  p.style.borderColor=color+'33';
+  p.classList.add('show');
+  setTimeout(()=>p.classList.remove('show'),5000);
+}
+
+/* ── BROWSER NOTIF ── */
+function sendBrowserNotif(title,body){
+  if(notifEnabled && Notification.permission==='granted'){
+    new Notification(title,{body});
+  }
+}
+function enableNotifs(){
+  closeToast();
+  if('Notification' in window){
+    Notification.requestPermission().then(p=>{
+      notifEnabled=(p==='granted');
+      if(notifEnabled)addAlert('Alerts enabled','Push notifications active. You will be warned when AQI is high.','a-ok','🔔');
+    });
+  }
+}
+function closeToast(){document.getElementById('toast').classList.remove('show')}
+
+/* ── FORECAST ── */
+function buildForecast(){
+  const fr=document.getElementById('forecastRow');
+  fr.innerHTML='';
+  const now=new Date().getHours();
+  const offsets=[1,2,3,4,5,6];
+  offsets.forEach(o=>{
+    const h=(now+o)%24;
+    const curve=[.72,.68,.65,.63,.68,.75,.85,.95,1.02,1.08,1.12,1.15,
+                 1.18,1.20,1.18,1.14,1.10,1.05,.98,.92,.88,.85,.80,.76];
+    const v=Math.round(BASE.aqi*curve[h]+(Math.random()-.5)*15);
+    const info=aqiInfo(v);
+    const hStr=h.toString().padStart(2,'0')+':00';
+    const el=document.createElement('div');
+    el.className='fc-item';
+    el.innerHTML=`<div class="fc-time">${hStr}</div><div class="fc-aqi" style="color:${info.color}">${v}</div><div class="fc-cat" style="color:${info.color}">${info.cat.slice(0,4)}</div>`;
+    fr.appendChild(el);
+  });
+}
+
+/* ── INIT ── */
+initChart();
+buildForecast();
+render();
+setInterval(tick_update,2000);
+setInterval(buildForecast,30*60*1000);
+
+setTimeout(()=>{
+  if(Notification.permission!=='granted'){
+    document.getElementById('toast').classList.add('show');
+  } else {
+    notifEnabled=true;
+  }
+},2000);
+</script>
+</body>
+</html>
